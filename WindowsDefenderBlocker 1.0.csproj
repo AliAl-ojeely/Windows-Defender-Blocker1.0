@@ -7,7 +7,7 @@
     <ProjectGuid>{E141A088-D7BF-4A3C-BAC0-62767AA759B3}</ProjectGuid>
     <OutputType>WinExe</OutputType>
     <RootNamespace>WindowsDefenderBlocker_1._0</RootNamespace>
-    <AssemblyName>WindowsDefenderBlocker 1.0</AssemblyName>
+    <AssemblyName>WindowsDefenderBlocker 1.1</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>

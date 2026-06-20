@@ -346,22 +346,32 @@ namespace WindowsDefenderBlocker_1._0
         {
             if (!IsTamperProtectionOff())
             {
+                string message = Languages.GetString("msgTamperOn") + Languages.GetString("msgTamperOnInstruction");
                 DialogResult result = MessageBox.Show(
-                    Languages.GetString("msgTamperOn"),
+                    message,
                     Languages.GetString("msgTamperOnTitle"),
-                    MessageBoxButtons.OKCancel,
-                    MessageBoxIcon.Warning
+                    MessageBoxButtons.YesNoCancel,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button3
                 );
 
-                if (result == DialogResult.OK)
+                if (result == DialogResult.No)
                 {
                     OpenWindowsSecurityThreatSettings();
+                    UpdatePicture(true);
+                    UpdateStatus("statusTamperOn", Color.Orange);
+                    return;
                 }
-                UpdatePicture(true);
-                UpdateStatus("statusTamperOn", Color.Orange);
-                return;
+                else if (result == DialogResult.Cancel)
+                {
+                    UpdatePicture(true);
+                    UpdateStatus("statusTamperOn", Color.Orange);
+                    return;
+                }
+                // else (Yes) proceed to disable
             }
 
+            // Proceed with disabling
             SetButtonsEnabled(false);
             try
             {
