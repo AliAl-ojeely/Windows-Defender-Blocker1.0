@@ -33,11 +33,37 @@ namespace WindowsDefenderBlocker_1._0
                 return;
             }
 
-            Languages.LanguageChanged += (s, e) => ApplyLanguage();
+            // Load saved language
+            string savedLanguage = Properties.Settings.Default.LastLanguage;
+            if (!string.IsNullOrEmpty(savedLanguage))
+            {
+                try
+                {
+                    Language lang = (Language)Enum.Parse(typeof(Language), savedLanguage);
+                    Languages.Current = lang;
+                    Logger.Log($"Loaded saved language: {savedLanguage}");
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"Failed to load saved language: {ex.Message}");
+                    Languages.Current = Language.English;
+                }
+            }
+            else
+            {
+                Languages.Current = Language.English;
+            }
 
-            UpdatePicture(true);
+            Languages.LanguageChanged += (s, e) =>
+            {
+                Properties.Settings.Default.LastLanguage = Languages.Current.ToString();
+                Properties.Settings.Default.Save();
+                Logger.Log($"Language changed to: {Languages.Current}");
+                ApplyLanguage();
+            };
+
             ApplyLanguage();
-            CheckTamperStatus();
+            CheckDefenderStatusOnStartup();
         }
 
         // ------------------------------------------------------------------
@@ -62,8 +88,9 @@ namespace WindowsDefenderBlocker_1._0
             {
                 Process.Start(psi);
             }
-            catch
+            catch (Exception ex)
             {
+                Logger.LogError($"Admin elevation failed: {ex.Message}");
                 MessageBox.Show("This app requires administrator privileges.", "Elevation Required",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -89,8 +116,9 @@ namespace WindowsDefenderBlocker_1._0
                 else
                     pictureBox1.Image = Properties.Resources.Disabled;
             }
-            catch
+            catch (Exception ex)
             {
+                Logger.LogError($"Failed to update picture: {ex.Message}");
                 pictureBox1.Image = null;
             }
         }
@@ -137,7 +165,7 @@ namespace WindowsDefenderBlocker_1._0
                 }
             }
 
-            CheckTamperStatus();
+            CheckDefenderStatusOnStartup();
         }
 
         // ------------------------------------------------------------------
@@ -207,9 +235,11 @@ namespace WindowsDefenderBlocker_1._0
                     UseShellExecute = true
                 };
                 Process.Start(psi);
+                Logger.Log("Opened Windows Security home page.");
             }
             catch (Exception ex)
             {
+                Logger.LogError($"Failed to open Security Center: {ex.Message}");
                 MessageBox.Show($"Could not open Security Center: {ex.Message}", "Error",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -225,9 +255,11 @@ namespace WindowsDefenderBlocker_1._0
                     UseShellExecute = true
                 };
                 Process.Start(psi);
+                Logger.Log("Opened Windows Security threat settings.");
             }
             catch (Exception ex)
             {
+                Logger.LogError($"Failed to open threat settings: {ex.Message}");
                 MessageBox.Show($"Could not open Security Center: {ex.Message}", "Error",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -249,6 +281,7 @@ namespace WindowsDefenderBlocker_1._0
             {
                 string tempScript = Path.GetTempFileName() + ".ps1";
                 File.WriteAllText(tempScript, script);
+                Logger.Log($"Created temp script: {tempScript}");
 
                 ProcessStartInfo psi = new ProcessStartInfo
                 {
@@ -268,13 +301,76 @@ namespace WindowsDefenderBlocker_1._0
 
                     try { File.Delete(tempScript); } catch { }
 
-                    return process.ExitCode == 0;
+                    if (process.ExitCode == 0)
+                    {
+                        Logger.Log($"PowerShell script succeeded. Output: {output}");
+                        return true;
+                    }
+                    else
+                    {
+                        Logger.LogError($"PowerShell script failed (exit {process.ExitCode}). Error: {error}");
+                        return false;
+                    }
                 }
             }
             catch (Exception ex)
             {
                 error = ex.Message;
+                Logger.LogError($"RunPowerShellScript exception: {ex.Message}");
                 return false;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        //  Check Defender status
+        // ------------------------------------------------------------------
+        private bool IsDefenderDisabledByPolicy()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows Defender"))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("DisableAntiSpyware");
+                        if (val != null && val.ToString() == "1")
+                            return true;
+                    }
+                }
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection"))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("DisableRealtimeMonitoring");
+                        if (val != null && val.ToString() == "1")
+                            return true;
+                    }
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"IsDefenderDisabledByPolicy exception: {ex.Message}");
+                return false;
+            }
+        }
+
+        private void CheckDefenderStatusOnStartup()
+        {
+            bool isDisabled = IsDefenderDisabledByPolicy();
+            if (isDisabled)
+            {
+                isDefenderEnabled = false;
+                UpdatePicture(false);
+                UpdateStatus("statusDisabled", Color.Green);
+                Logger.Log("Defender detected as disabled (policy keys exist).");
+            }
+            else
+            {
+                isDefenderEnabled = true;
+                UpdatePicture(true);
+                UpdateStatus("statusReady", Color.Gray);
+                Logger.Log("Defender detected as enabled (no policy keys).");
             }
         }
 
@@ -288,6 +384,7 @@ namespace WindowsDefenderBlocker_1._0
                 UpdateStatus("statusReady", Color.Gray);
             else
                 UpdateStatus("statusTamperOn", Color.Orange);
+            Logger.Log($"Tamper Protection status checked: {(isOff ? "OFF" : "ON")}");
         }
 
         private bool IsTamperProtectionOff()
@@ -298,21 +395,38 @@ namespace WindowsDefenderBlocker_1._0
                 string output, error;
                 bool success = RunPowerShellScript(script, out output, out error);
                 if (success && output.Trim() == "True")
+                {
+                    Logger.Log("Tamper Protection is OFF (PowerShell).");
                     return true;
+                }
                 else
+                {
+                    Logger.Log("Tamper Protection is ON (PowerShell) or not detected.");
                     return false;
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                Logger.LogError($"IsTamperProtectionOff exception: {ex.Message}");
                 return false;
             }
         }
 
         // ====================================================================
-        //  ENABLE / DISABLE BUTTONS (with button locking)
+        //  ENABLE / DISABLE BUTTONS (with redundancy checks)
         // ====================================================================
         private void btnEnableDefender_Click(object sender, EventArgs e)
         {
+            Logger.Log("Enable button clicked.");
+
+            // Check if already enabled
+            if (!IsDefenderDisabledByPolicy()) // i.e., currently enabled
+            {
+                MessageBox.Show(Languages.GetString("msgAlreadyEnabled"), "Info",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             SetButtonsEnabled(false);
             try
             {
@@ -324,6 +438,7 @@ namespace WindowsDefenderBlocker_1._0
 
                 if (success)
                 {
+                    Logger.Log("Defender enabled successfully.");
                     MessageBox.Show(Languages.GetString("msgEnableSuccess"), "Success",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                     UpdateStatus("statusEnabled", Color.Green);
@@ -331,10 +446,18 @@ namespace WindowsDefenderBlocker_1._0
                 }
                 else
                 {
+                    Logger.LogError($"Enable failed: {error}");
                     MessageBox.Show(string.Format(Languages.GetString("msgEnableFailed"), error), "Error",
                                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                     UpdateStatus("statusEnableFailed", Color.Red);
                 }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Unexpected error in Enable: {ex.Message}");
+                MessageBox.Show($"Unexpected error: {ex.Message}", "Error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UpdateStatus("statusEnableFailed", Color.Red);
             }
             finally
             {
@@ -344,6 +467,17 @@ namespace WindowsDefenderBlocker_1._0
 
         private void btnDisableDefender_Click(object sender, EventArgs e)
         {
+            Logger.Log("Disable button clicked.");
+
+            // Check if already disabled
+            if (IsDefenderDisabledByPolicy()) // i.e., currently disabled
+            {
+                MessageBox.Show(Languages.GetString("msgAlreadyDisabled"), "Info",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // Tamper Protection check
             if (!IsTamperProtectionOff())
             {
                 string message = Languages.GetString("msgTamperOn") + Languages.GetString("msgTamperOnInstruction");
@@ -357,6 +491,7 @@ namespace WindowsDefenderBlocker_1._0
 
                 if (result == DialogResult.No)
                 {
+                    Logger.Log("User chose to open Security Center.");
                     OpenWindowsSecurityThreatSettings();
                     UpdatePicture(true);
                     UpdateStatus("statusTamperOn", Color.Orange);
@@ -364,11 +499,15 @@ namespace WindowsDefenderBlocker_1._0
                 }
                 else if (result == DialogResult.Cancel)
                 {
+                    Logger.Log("User cancelled disable operation.");
                     UpdatePicture(true);
                     UpdateStatus("statusTamperOn", Color.Orange);
                     return;
                 }
-                // else (Yes) proceed to disable
+                else // Yes
+                {
+                    Logger.Log("User chose to run anyway (force disable).");
+                }
             }
 
             // Proceed with disabling
@@ -383,6 +522,7 @@ namespace WindowsDefenderBlocker_1._0
 
                 if (success)
                 {
+                    Logger.Log("Defender disabled successfully.");
                     MessageBox.Show(Languages.GetString("msgDisableSuccess"), "Success",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                     UpdateStatus("statusDisabled", Color.Green);
@@ -390,10 +530,18 @@ namespace WindowsDefenderBlocker_1._0
                 }
                 else
                 {
+                    Logger.LogError($"Disable failed: {error}");
                     MessageBox.Show(string.Format(Languages.GetString("msgDisableFailed"), error), "Error",
                                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                     UpdateStatus("statusDisableFailed", Color.Red);
                 }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Unexpected error in Disable: {ex.Message}");
+                MessageBox.Show($"Unexpected error: {ex.Message}", "Error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UpdateStatus("statusDisableFailed", Color.Red);
             }
             finally
             {

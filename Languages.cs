@@ -68,11 +68,13 @@ namespace WindowsDefenderBlocker_1._0
                 {"statusDisabled", "Defender Disabled"},
                 {"statusEnableFailed", "Enable failed"},
                 {"statusDisableFailed", "Disable failed"},
+                {"msgAlreadyEnabled", "Windows Security is already enabled."},
+                {"msgAlreadyDisabled", "Windows Security is already disabled."},
                 {"statusTamperOffPolicy", "Tamper Protection disabled (policy)"},
                 {"statusTamperOn", "Tamper Protection ON – disable manually"},
                 {"aboutEmailLabel", "Email: "},
                 {"aboutGitHubLabel", "GitHub: "},
-                {"aboutVersion", "App version: 1.1"},
+                {"aboutVersion", "App version: 1.2"},
             };
             strings.Add(Language.English, english);
 
@@ -107,11 +109,13 @@ namespace WindowsDefenderBlocker_1._0
                 {"statusDisabled", "تم التعطيل"},
                 {"statusEnableFailed", "فشل التمكين"},
                 {"statusDisableFailed", "فشل التعطيل"},
+                {"msgAlreadyEnabled", "أمان Windows مفعّل بالفعل."},
+                {"msgAlreadyDisabled", "أمان Windows معطّل بالفعل."},
                 {"statusTamperOffPolicy", "الحماية من العبث معطلة (نهج المجموعة)"},
                 {"statusTamperOn", "الحماية من العبث قيد التشغيل – قم بتعطيلها يدوياً"},
                 {"aboutEmailLabel", "البريد الإلكتروني: "},
                 {"aboutGitHubLabel", "GitHub: "},
-                {"aboutVersion", "إصدار التطبيق: 1.1"},
+                {"aboutVersion", "إصدار التطبيق: 1.2"},
             };
             strings.Add(Language.Arabic, arabic);
 
@@ -146,11 +150,13 @@ namespace WindowsDefenderBlocker_1._0
                 {"statusDisabled", "Отключено"},
                 {"statusEnableFailed", "Ошибка включения"},
                 {"statusDisableFailed", "Ошибка отключения"},
+                {"msgAlreadyEnabled", "Безопасность Windows уже включена."},
+                {"msgAlreadyDisabled", "Безопасность Windows уже отключена."},
                 {"statusTamperOffPolicy", "Защита от подделки отключена (политика)"},
                 {"statusTamperOn", "Защита от подделки включена – отключите вручную"},
                 {"aboutEmailLabel", "Email: "},
                 {"aboutGitHubLabel", "GitHub: "},
-                {"aboutVersion", "Версия приложения: 1.1"},
+                {"aboutVersion", "Версия приложения: 1.2"},
             };
             strings.Add(Language.Russian, russian);
 
@@ -185,11 +191,13 @@ namespace WindowsDefenderBlocker_1._0
                 {"statusDisabled", "Désactivé"},
                 {"statusEnableFailed", "Échec de l'activation"},
                 {"statusDisableFailed", "Échec de la désactivation"},
+                {"msgAlreadyEnabled", "La sécurité Windows est déjà activée."},
+                {"msgAlreadyDisabled", "La sécurité Windows est déjà désactivée."},
                 {"statusTamperOffPolicy", "Protection contre les falsifications désactivée (stratégie)"},
                 {"statusTamperOn", "Protection contre les falsifications activée – désactivez manuellement"},
                 {"aboutEmailLabel", "Email : "},
                 {"aboutGitHubLabel", "GitHub : "},
-                {"aboutVersion", "Version de l'application : 1.1"},
+                {"aboutVersion", "Version de l'application : 1.2"},
             };
             strings.Add(Language.French, french);
         }
